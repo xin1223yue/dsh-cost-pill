@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] — 2026-12-26
+
+### Fixed
+
+- Read optional `app.version` via `ctx.get('app')` instead of `ctx?.app` so
+  `@deepseek-ai/cordis 4.2` strict context proxies no longer throw
+  `cannot get property "app" without inject` and block `/api/cost-pill.balance`
+  registration (HTTP 404).
+- Wrap the Host test harness mock `ctx` in a strict Proxy to catch uninjected
+  service reads offline.
+
 ## [1.3.1] — 2026-12-26
 
 ### Fixed

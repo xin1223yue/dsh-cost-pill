@@ -61,13 +61,23 @@ function register(controller, serviceName = 'accountController') {
       }
     }
   };
-  const ctx = Object.fromEntries(inject.map((name) => [name, services[name]]));
-  ctx.inject = (deps, callback) => {
+  const rawCtx = Object.fromEntries(inject.map((name) => [name, services[name]]));
+  rawCtx.inject = (deps, callback) => {
     assert(deps.length === 1 && (deps[0] === 'deepseekAccount' || deps[0] === 'accountController'), 'wrong account injection');
     if (controller && deps[0] === serviceName) {
       callback({ [serviceName]: controller, effect: (effect) => effect() });
     }
   };
+  rawCtx.get = (name) => (name === serviceName ? controller : undefined);
+  const allowed = new Set(['connection', 'credentials', 'inject', 'get', 'effect']);
+  const ctx = new Proxy(rawCtx, {
+    get(target, prop) {
+      if (typeof prop === 'string' && !allowed.has(prop)) {
+        throw new Error(`cannot get property "${prop}" without inject`);
+      }
+      return target[prop];
+    }
+  });
   apply(ctx);
   assert(route?.path === '/api/cost-pill.balance', 'balance route not registered');
   assert(route.methods.join() === 'GET' && route.requestBody === 'buffered', 'wrong route options');
@@ -139,7 +149,7 @@ try {
 /* Helpers. */
 assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance?force=1' }) === true, 'force=1 not detected');
 assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance' }) === false, 'plain URL flagged as force');
-assert(resolveClientVersion({ app: { version: '0.3.0-rc.5' } }) === '0.3.0-rc.5', 'ctx.app.version ignored');
+assert(resolveClientVersion({ get: (name) => (name === 'app' ? { version: '0.3.0-rc.5' } : undefined) }) === '0.3.0-rc.5', 'ctx.get("app").version ignored');
 
 console.log('OK');
 console.log('  account: ' + account.total.toFixed(2) + ' (recharge ' + account.recharge.toFixed(2) +

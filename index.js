@@ -7,7 +7,13 @@ const DEFAULT_CLIENT_VERSION = '0.3.0-rc.5';
 export const inject = ['connection', 'credentials'];
 
 function resolveClientVersion(ctx) {
-  const version = ctx?.app?.version || process.env.DSH_VERSION;
+  let appVersion;
+  try {
+    appVersion = typeof ctx?.get === 'function' ? ctx.get('app')?.version : undefined;
+  } catch (error) {
+    appVersion = undefined;
+  }
+  const version = appVersion || process.env.DSH_VERSION;
   return typeof version === 'string' && version.trim() !== '' ? version.trim() : DEFAULT_CLIENT_VERSION;
 }
 
