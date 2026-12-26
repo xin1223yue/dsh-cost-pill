@@ -1,6 +1,6 @@
 {
   "name": "dsh-cost-pill",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "DeepSeek Harness (dsh) web plugin: live conversation spend in CNY plus the account balance — composer stats cell, per-turn footer chip, and a sidebar-foot balance, priced per reply with the official DeepSeek V4.1/V4 peak/off-peak table (including weekend off-peak).",
   "type": "module",
   "main": "index.js",

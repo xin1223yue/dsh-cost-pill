@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] — 2026-12-26
+
+### Fixed
+
+- Support the renamed `deepseekAccount` service in DeepSeek Harness `0.3.0-rc.5`
+  (while keeping fallback compatibility for legacy `accountController` on `0.2.x`),
+  fixing the sidebar balance showing `—` when signed in.
+- Use root-relative `/api/cost-pill.balance` (honoring `<base href>` when present)
+  so balance fetches succeed from nested conversation routes.
+- Remove redundant outer `ctx.effect` wrapper around `ctx.connection.fetch.register`
+  (which already scopes route disposal internally).
+- Include `no-grant-no-key` in the single 2-second boot retry to survive account
+  service initialization races on startup.
+
 ## [1.3.0] — 2026-12-26
 
 ### Added

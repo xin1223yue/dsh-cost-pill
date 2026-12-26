@@ -22,7 +22,14 @@ function isForceRefresh(request) {
 
 export function apply(ctx) {
   const clientVersion = resolveClientVersion(ctx);
+  let deepseekAccount;
   let accountController;
+  ctx.inject(['deepseekAccount'], (scope) => {
+    scope.effect(() => {
+      deepseekAccount = scope.deepseekAccount;
+      return () => { deepseekAccount = undefined; };
+    }, 'dsh-cost-pill: deepseek account');
+  });
   ctx.inject(['accountController'], (scope) => {
     scope.effect(() => {
       accountController = scope.accountController;
@@ -32,7 +39,7 @@ export function apply(ctx) {
 
   let cache;
   let pending;
-  const registerRoute = () => ctx.connection.fetch.register({
+  ctx.connection.fetch.register({
     path: PATH,
     methods: ['GET'],
     requestBody: 'buffered',
@@ -40,7 +47,13 @@ export function apply(ctx) {
       const force = isForceRefresh(request);
       let payload = !force && cache?.expires > Date.now() ? cache.payload : undefined;
       if (payload === undefined) {
-        pending ??= readFresh(accountController, ctx.credentials, clientVersion)
+        const controller =
+          deepseekAccount ??
+          accountController ??
+          (typeof ctx.get === 'function'
+            ? (ctx.get('deepseekAccount') ?? ctx.get('accountController'))
+            : undefined);
+        pending ??= readFresh(controller, ctx.credentials, clientVersion)
           .catch(() => ({ ok: false, reason: 'internal' }))
           .then((result) => {
             if (result.ok) cache = { expires: Date.now() + CACHE_MS, payload: result };
@@ -52,14 +65,6 @@ export function apply(ctx) {
       return Response.json(payload, { headers: { 'cache-control': 'no-store' } });
     }
   });
-  if (typeof ctx.effect === 'function') {
-    ctx.effect(() => {
-      const dispose = registerRoute();
-      return typeof dispose === 'function' ? dispose : () => {};
-    }, 'dsh-cost-pill: balance route');
-  } else {
-    registerRoute();
-  }
 }
 
 /**

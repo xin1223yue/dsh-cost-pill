@@ -50,7 +50,7 @@ assert(fromDeepSeek(null) === null, 'null body accepted');
 assert(fromDeepSeek({ balance_infos: [{ currency: 'CNY' }] }) === null, 'unparsable amounts accepted');
 
 /* ---- Host registration and account/API key fallback ------------------ */
-function register(controller) {
+function register(controller, serviceName = 'accountController') {
   let route;
   const services = {
     connection: { fetch: { register(value) { route = value; } } },
@@ -63,8 +63,10 @@ function register(controller) {
   };
   const ctx = Object.fromEntries(inject.map((name) => [name, services[name]]));
   ctx.inject = (deps, callback) => {
-    assert(deps.length === 1 && deps[0] === 'accountController', 'wrong account injection');
-    if (controller) callback({ accountController: controller, effect: (effect) => effect() });
+    assert(deps.length === 1 && (deps[0] === 'deepseekAccount' || deps[0] === 'accountController'), 'wrong account injection');
+    if (controller && deps[0] === serviceName) {
+      callback({ [serviceName]: controller, effect: (effect) => effect() });
+    }
   };
   apply(ctx);
   assert(route?.path === '/api/cost-pill.balance', 'balance route not registered');
@@ -72,13 +74,22 @@ function register(controller) {
   return route;
 }
 
-const signedIn = register({
+const signedInLegacy = register({
   async getBalance() {
     return { status: 'ready', value: [{ currency: 'CNY', balance: '18.00' }], bonusWallets: [] };
   }
-});
-const accountResult = await (await signedIn.fetch()).json();
-assert(accountResult.source === 'account' && accountResult.total === 18, 'signed-in route failed');
+}, 'accountController');
+const accountResult = await (await signedInLegacy.fetch()).json();
+assert(accountResult.source === 'account' && accountResult.total === 18, 'legacy signed-in route failed');
+
+const signedInNew = register({
+  async getBalance() {
+    return { status: 'ready', value: [{ currency: 'CNY', balance: '7.58' }], bonusWallets: [] };
+  }
+}, 'deepseekAccount');
+const newAccountResult = await (await signedInNew.fetch()).json();
+assert(newAccountResult.source === 'account' && Math.abs(newAccountResult.total - 7.58) < 1e-9,
+  'deepseekAccount (0.3.0) signed-in route failed');
 
 const apiKeyOnly = register();
 const realFetch = globalThis.fetch;
@@ -125,30 +136,10 @@ try {
   globalThis.fetch = realFetch;
 }
 
-/* Helpers and ctx.effect disposer registration. */
+/* Helpers. */
 assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance?force=1' }) === true, 'force=1 not detected');
 assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance' }) === false, 'plain URL flagged as force');
 assert(resolveClientVersion({ app: { version: '0.3.0-rc.5' } }) === '0.3.0-rc.5', 'ctx.app.version ignored');
-let disposedRoute = false;
-let effectRan = false;
-const effectCtx = {
-  connection: {
-    fetch: {
-      register() {
-        return () => { disposedRoute = true; };
-      }
-    }
-  },
-  credentials: { async resolve() { return null; } },
-  inject() {},
-  effect(fn) {
-    effectRan = true;
-    const dispose = fn();
-    dispose();
-  }
-};
-apply(effectCtx);
-assert(effectRan && disposedRoute, 'route disposer was not registered through ctx.effect');
 
 console.log('OK');
 console.log('  account: ' + account.total.toFixed(2) + ' (recharge ' + account.recharge.toFixed(2) +

@@ -502,6 +502,12 @@ try {
   React.useEffect = originalEffect;
 }
 
+/* Root-relative balance endpoint URL. */
+assert(internals.balanceUrl(false) === '/api/cost-pill.balance',
+  `unexpected balanceUrl: ${internals.balanceUrl(false)}`);
+assert(internals.balanceUrl(true) === '/api/cost-pill.balance?force=1',
+  `unexpected force balanceUrl: ${internals.balanceUrl(true)}`);
+
 /* Primitives `/client` resolution check (DSH 0.3.0-rc.5). */
 const requestedModules = [];
 const exportsWithPrimitives = captured.factory((specifier) => {

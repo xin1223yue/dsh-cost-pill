@@ -843,6 +843,17 @@ window.__ModuleLoader__.load({
       return React.createElement('span', { title: tip }, button);
     }
 
+    /** Root-relative balance endpoint URL (honors `<base href>` when present). */
+    function balanceUrl(force) {
+      var base = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+        ? document.querySelector('base[href]')
+        : null;
+      var path = base !== null && typeof document.baseURI === 'string'
+        ? new URL('api/cost-pill.balance', document.baseURI).href
+        : '/api/cost-pill.balance';
+      return force ? path + '?force=1' : path;
+    }
+
     /** Poll the authenticated Host route while the sidebar is mounted. */
     function SidebarBalance(props) {
       var stateData = React.useState({ kind: 'pending' });
@@ -871,7 +882,7 @@ window.__ModuleLoader__.load({
           if (force) setRefreshing(true);
           var next;
           try {
-            var url = force ? './api/cost-pill.balance?force=1' : './api/cost-pill.balance';
+            var url = balanceUrl(force);
             var response = await fetch(url, {
               credentials: 'same-origin',
               headers: { accept: 'application/json' },
@@ -893,7 +904,7 @@ window.__ModuleLoader__.load({
             if (force && !disposed) setRefreshing(false);
           }
           if (disposed) return;
-          if (retry && /^(?:network|bad-json|internal|http-(?:408|429|5\d\d))$/.test(next.reason)) {
+          if (retry && /^(?:network|bad-json|internal|no-grant-no-key|http-(?:408|429|5\d\d))$/.test(next.reason)) {
             retryTimer = setTimeout(function () {
               retryTimer = null;
               load(false, false);
@@ -995,6 +1006,7 @@ window.__ModuleLoader__.load({
         billOf: billOf,
         billForMessage: billForMessage,
         normalizeBalance: normalizeBalance,
+        balanceUrl: balanceUrl,
         formatMoney: formatMoney,
         money: money,
         CostPill: CostPill,
