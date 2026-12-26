@@ -2,11 +2,26 @@
 const PATH = '/api/cost-pill.balance';
 const BALANCE_URL = 'https://api.deepseek.com/user/balance';
 const CACHE_MS = 30000;
-const CLIENT_VERSION = '0.2.1-rc.5';
+const DEFAULT_CLIENT_VERSION = '0.3.0-rc.5';
 
 export const inject = ['connection', 'credentials'];
 
+function resolveClientVersion(ctx) {
+  const version = ctx?.app?.version || process.env.DSH_VERSION;
+  return typeof version === 'string' && version.trim() !== '' ? version.trim() : DEFAULT_CLIENT_VERSION;
+}
+
+function isForceRefresh(request) {
+  if (!request || typeof request.url !== 'string' || request.url === '') return false;
+  try {
+    return new URL(request.url, 'http://localhost').searchParams.get('force') === '1';
+  } catch (error) {
+    return false;
+  }
+}
+
 export function apply(ctx) {
+  const clientVersion = resolveClientVersion(ctx);
   let accountController;
   ctx.inject(['accountController'], (scope) => {
     scope.effect(() => {
@@ -17,14 +32,15 @@ export function apply(ctx) {
 
   let cache;
   let pending;
-  ctx.connection.fetch.register({
+  const registerRoute = () => ctx.connection.fetch.register({
     path: PATH,
     methods: ['GET'],
     requestBody: 'buffered',
-    async fetch() {
-      let payload = cache?.expires > Date.now() ? cache.payload : undefined;
+    async fetch(request) {
+      const force = isForceRefresh(request);
+      let payload = !force && cache?.expires > Date.now() ? cache.payload : undefined;
       if (payload === undefined) {
-        pending ??= readFresh(accountController, ctx.credentials)
+        pending ??= readFresh(accountController, ctx.credentials, clientVersion)
           .catch(() => ({ ok: false, reason: 'internal' }))
           .then((result) => {
             if (result.ok) cache = { expires: Date.now() + CACHE_MS, payload: result };
@@ -36,18 +52,30 @@ export function apply(ctx) {
       return Response.json(payload, { headers: { 'cache-control': 'no-store' } });
     }
   });
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => {
+      const dispose = registerRoute();
+      return typeof dispose === 'function' ? dispose : () => {};
+    }, 'dsh-cost-pill: balance route');
+  } else {
+    registerRoute();
+  }
 }
 
 /**
  * One uncached read, account first, API key second.
  * @param controller - optional DSH account controller.
  * @param credentials - DSH credentials provider.
+ * @param clientVersion - DSH client version string sent to accountController.
  * @returns the wire payload.
  */
-async function readFresh(controller, credentials) {
-  const account = await readAccount(controller);
+async function readFresh(controller, credentials, clientVersion) {
+  const account = await readAccount(controller, clientVersion);
   if (account !== null) return { ok: true, source: 'account', ...account };
 
+  if (!credentials || typeof credentials.resolve !== 'function') {
+    return { ok: false, reason: 'no-grant-no-key' };
+  }
   const key = (await credentials.resolve('DEEPSEEK_API_KEY'))?.value;
   if (!key) return { ok: false, reason: 'no-grant-no-key' };
 
@@ -79,12 +107,12 @@ async function readFresh(controller, credentials) {
  * @param controller - optional DSH account controller.
  * @returns display figures, or null when no grant answered.
  */
-async function readAccount(controller) {
+async function readAccount(controller, clientVersion) {
   if (controller === undefined) return null;
   let balance;
   try {
     balance = await controller.getBalance({
-      version: CLIENT_VERSION,
+      version: clientVersion || DEFAULT_CLIENT_VERSION,
       locale: 'zh',
       timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60
     });
@@ -159,4 +187,4 @@ function fromDeepSeek(body) {
 }
 
 /** Pure helpers exposed for the offline harness. */
-export const __internals = { fromDeepSeek, pick, sumBy };
+export const __internals = { fromDeepSeek, pick, sumBy, isForceRefresh, resolveClientVersion };

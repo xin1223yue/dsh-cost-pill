@@ -35,9 +35,13 @@ window.__ModuleLoader__.load({
        must only cost us the tooltip, never the plugin itself. */
     var primitives = null;
     try {
-      primitives = require('@deepseek-ai/dsh-client-ui-primitives');
+      primitives = require('@deepseek-ai/dsh-client-ui-primitives/client');
     } catch (error) {
-      primitives = null;
+      try {
+        primitives = require('@deepseek-ai/dsh-client-ui-primitives');
+      } catch (fallbackError) {
+        primitives = null;
+      }
     }
 
     var CSS_TAG = 'dsh-cost-pill/plugin.css';
@@ -48,10 +52,15 @@ window.__ModuleLoader__.load({
      * 2026-05-22: V4 price cut (flash 1 / 0.02 / 2, pro 3 / 0.025 / 6).
      * 2026-08-17: peak/off-peak. Peak = 09:00-12:00 and 14:00-18:00 Beijing,
      *             off-peak is half of peak.
+     * 2026-08-23: weekends (Sat/Sun Beijing) are all-day off-peak.
+     * 2026-09-10 12:00: DeepSeek-V4.1-Flash price cut (2 / 0.04 / 8 peak,
+     *             1 / 0.02 / 4 off-peak); V4-Pro unchanged.
      * `cacheWrite` is not billed separately by the provider, so cache-write
      * tokens are priced with the uncached-input rate.
      * ------------------------------------------------------------------ */
-    var POLICY_SWITCH = Date.parse('2026-08-17T00:00:00+08:00');
+    var POLICY_PEAK_START = Date.parse('2026-08-17T00:00:00+08:00');
+    var POLICY_WEEKEND_OFFPEAK = Date.parse('2026-08-23T00:00:00+08:00');
+    var POLICY_V41_FLASH = Date.parse('2026-09-10T12:00:00+08:00');
 
     var V4_BASE = {
       flash: { input: 1, cacheRead: 0.02, output: 2 },
@@ -63,6 +72,14 @@ window.__ModuleLoader__.load({
     };
     var V4_OFFPEAK = {
       flash: { input: 1.5, cacheRead: 0.05, output: 4.5 },
+      pro: { input: 4.5, cacheRead: 0.15, output: 13.5 }
+    };
+    var V41_PEAK = {
+      flash: { input: 2, cacheRead: 0.04, output: 8 },
+      pro: { input: 9, cacheRead: 0.3, output: 27 }
+    };
+    var V41_OFFPEAK = {
+      flash: { input: 1, cacheRead: 0.02, output: 4 },
       pro: { input: 4.5, cacheRead: 0.15, output: 13.5 }
     };
     /* Pre-V4 catalogue, kept so a stray legacy route still prices sanely. */
@@ -80,36 +97,47 @@ window.__ModuleLoader__.load({
       return 'flash';
     }
 
-    /** Local clock hour in Asia/Shanghai (falls back to the host zone). */
-    function beijingHour(ms) {
+    /** Beijing wall-clock hour and weekend flag (deterministic UTC+8 fallback). */
+    function beijingClock(ms) {
       var parts;
       try {
         parts = new Intl.DateTimeFormat('en-US', {
           timeZone: 'Asia/Shanghai',
+          weekday: 'short',
           hour: '2-digit',
           hour12: false
         }).formatToParts(new Date(ms));
+        var hour = null;
+        var weekday = '';
+        for (var i = 0; i < parts.length; i += 1) {
+          if (parts[i].type === 'hour') hour = Number(parts[i].value) % 24;
+          else if (parts[i].type === 'weekday') weekday = parts[i].value;
+        }
+        if (hour !== null && isFinite(hour) && weekday !== '') {
+          return { hour: hour, isWeekend: weekday === 'Sat' || weekday === 'Sun' };
+        }
       } catch (error) {
-        return new Date(ms).getHours();
+        /* fall through to UTC+8 arithmetic */
       }
-      for (var i = 0; i < parts.length; i += 1) {
-        if (parts[i].type === 'hour') return Number(parts[i].value) % 24;
-      }
-      return new Date(ms).getHours();
+      var shifted = new Date(ms + 8 * 3600000);
+      var day = shifted.getUTCDay();
+      return { hour: shifted.getUTCHours(), isWeekend: day === 0 || day === 6 };
     }
 
     /** Whether one instant sits in a DeepSeek peak window. */
     function isPeak(ms) {
-      var hour = beijingHour(ms);
-      return (hour >= 9 && hour < 12) || (hour >= 14 && hour < 18);
+      var clock = beijingClock(ms);
+      if (ms >= POLICY_WEEKEND_OFFPEAK && clock.isWeekend) return false;
+      return (clock.hour >= 9 && clock.hour < 12) || (clock.hour >= 14 && clock.hour < 18);
     }
 
     /** Price row for one model at one instant. */
     function priceFor(model, ms) {
       var family = familyOf(model);
       if (family === 'chat' || family === 'reasoner') return LEGACY[family];
-      if (ms < POLICY_SWITCH) return V4_BASE[family];
-      return isPeak(ms) ? V4_PEAK[family] : V4_OFFPEAK[family];
+      if (ms < POLICY_PEAK_START) return V4_BASE[family];
+      if (ms < POLICY_V41_FLASH) return isPeak(ms) ? V4_PEAK[family] : V4_OFFPEAK[family];
+      return isPeak(ms) ? V41_PEAK[family] : V41_OFFPEAK[family];
     }
 
     /** Money for one bucket set, priced at one instant. */
@@ -127,13 +155,14 @@ window.__ModuleLoader__.load({
      * Accounting
      * ------------------------------------------------------------------ */
 
-    /** Usage buckets of one Turn, normalised. */
+    /** Usage buckets of one Turn or projection, normalised. */
     function bucketsOf(usage) {
-      var cacheWrite = usage.cacheWriteTokens || 0;
+      var src = usage && usage.totals && typeof usage.totals === 'object' ? usage.totals : usage;
+      var cacheWrite = (src && src.cacheWriteTokens) || 0;
       return {
-        input: (usage.uncachedInputTokens || 0) + cacheWrite,
-        cacheRead: usage.cacheReadTokens || 0,
-        output: usage.outputTokens || 0
+        input: ((src && src.uncachedInputTokens) || 0) + cacheWrite,
+        cacheRead: (src && src.cacheReadTokens) || 0,
+        output: (src && src.outputTokens) || 0
       };
     }
 
@@ -412,7 +441,9 @@ window.__ModuleLoader__.load({
       '.dcp-bal{box-sizing:border-box;width:100%;height:28px;padding:0 6px;margin:0;border:0;',
       'border-radius:var(--dsw-radius-sm);background:0 0;display:flex;align-items:center;',
       'justify-content:space-between;gap:8px;font:inherit;color:var(--dsw-alias-label-secondary);',
-      'cursor:default;white-space:nowrap}',
+      'cursor:pointer;white-space:nowrap;transition:opacity .12s}',
+      '.dcp-bal:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dcp-bal[data-refreshing="true"]{opacity:.6}',
       '.dcp-bal[data-rail="true"]{width:28px;padding:0;justify-content:center}',
       '.dcp-bal-label{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1;',
       'letter-spacing:.04em}',
@@ -507,8 +538,11 @@ window.__ModuleLoader__.load({
       if (bill.tokens <= 0) return null;
 
       var label = (bill.estimated ? '≈' : '') + money(bill.cost);
+      var promptSide = bill.input + bill.cacheRead;
+      var cacheHit = promptSide > 0 ? Math.round((bill.cacheRead / promptSide) * 100) : null;
+      var activeModel = bill.model || 'deepseek-flash';
       var peak = isPeak(Date.now());
-      var showPrice = priceFor(bill.model || 'deepseek-flash', Date.now());
+      var showPrice = priceFor(activeModel, Date.now());
 
       var panel = open && pop.pos !== null
         ? ReactDOM.createPortal(
@@ -524,13 +558,14 @@ window.__ModuleLoader__.load({
                   React.createElement(
                     'div',
                     null,
-                    '已计价 ' + String(bill.turns) + ' 轮 · 合计 ' + tokens(bill.tokens) + ' tokens'
+                    '已计价 ' + String(bill.turns) + ' 轮 · 合计 ' + tokens(bill.tokens) + ' tokens' +
+                      (cacheHit !== null ? ' · 缓存命中 ' + String(cacheHit) + '%' : '')
                   ),
                   React.createElement(
                     'div',
                     null,
-                    '当前时段' + (peak ? '高峰' : '空闲') +
-                      '（09:00–12:00 / 14:00–18:00 为高峰，北京时间）· 输入 ' + String(showPrice.input) +
+                    '模型 ' + activeModel + ' · 当前时段' + (peak ? '高峰' : '空闲') +
+                      '（工作日 09:00–12:00 / 14:00–18:00，周末全天空闲，北京时间）· 输入 ' + String(showPrice.input) +
                       ' / 缓存 ' + String(showPrice.cacheRead) +
                       ' / 输出 ' + String(showPrice.output) + ' 元每百万 tokens'
                   ),
@@ -619,12 +654,14 @@ window.__ModuleLoader__.load({
         if (next && btnRef.current !== null) {
           var rect = btnRef.current.getBoundingClientRect();
           var half = 184; // half of the panel's max width, so it never clips off-screen
-          setPos({
-            left: Math.round(
-              Math.min(Math.max(rect.left + rect.width / 2, half), Math.max(half, window.innerWidth - half))
-            ),
-            bottom: Math.round(window.innerHeight - rect.top + 8)
-          });
+          var left = Math.round(
+            Math.min(Math.max(rect.left + rect.width / 2, half), Math.max(half, window.innerWidth - half))
+          );
+          if (rect.top < 240) {
+            setPos({ left: left, top: Math.round(rect.bottom + 8), bottom: null });
+          } else {
+            setPos({ left: left, top: null, bottom: Math.round(window.innerHeight - rect.top + 8) });
+          }
         }
         setOpen(next);
       }
@@ -634,6 +671,9 @@ window.__ModuleLoader__.load({
 
     /** The dialog shell both entries share: native material plus anchored placement. */
     function Dialog(props) {
+      var style = { left: props.pos.left + 'px' };
+      if (props.pos.top !== null && props.pos.top !== undefined) style.top = props.pos.top + 'px';
+      else style.bottom = props.pos.bottom + 'px';
       return React.createElement(
         'div',
         {
@@ -641,7 +681,7 @@ window.__ModuleLoader__.load({
           className: 'dcp-panel',
           role: 'dialog',
           'aria-label': props.label,
-          style: { left: props.pos.left + 'px', bottom: props.pos.bottom + 'px' }
+          style: style
         },
         props.children
       );
@@ -784,17 +824,19 @@ window.__ModuleLoader__.load({
           'data-rail': wide ? 'false' : 'true',
           'data-state': state.kind,
           'data-balance': ok ? amount : '',
-          'aria-label': ok ? '账户余额 ' + amount : '账户余额暂不可用'
+          'data-refreshing': props.refreshing === true ? 'true' : undefined,
+          'aria-label': ok ? '账户余额 ' + amount + '（点击刷新）' : '账户余额暂不可用（点击重试）',
+          onClick: typeof props.onRefresh === 'function' ? props.onRefresh : undefined
         },
         children
       );
 
       var tip = ok
         ? '充值 ' + formatMoney(summary.currency, summary.recharge) +
-          ' · 赠送 ' + formatMoney(summary.currency, summary.bonus)
+          ' · 赠送 ' + formatMoney(summary.currency, summary.bonus) + ' · 点击刷新'
         : state.reason === 'no-grant-no-key'
-          ? '没有账号登录，也没有可用的 DEEPSEEK_API_KEY'
-          : '余额读取失败（' + (state.reason || 'unknown') + '）';
+          ? '没有账号登录，也没有可用的 DEEPSEEK_API_KEY · 点击刷新'
+          : '余额读取失败（' + (state.reason || 'unknown') + '）· 点击刷新';
       if (primitives !== null && typeof primitives.Tooltip === 'function') {
         return React.createElement(primitives.Tooltip, { label: tip, side: 'top', delayMs: 240 }, button);
       }
@@ -806,6 +848,10 @@ window.__ModuleLoader__.load({
       var stateData = React.useState({ kind: 'pending' });
       var state = stateData[0];
       var setState = stateData[1];
+      var refreshingData = React.useState(false);
+      var refreshing = refreshingData[0];
+      var setRefreshing = refreshingData[1];
+      var loadRef = React.useRef(null);
 
       React.useEffect(function () {
         var disposed = false;
@@ -813,12 +859,20 @@ window.__ModuleLoader__.load({
         var retryTimer = null;
         var request = new AbortController();
 
-        async function load(retry = true) {
-          if (disposed || loading || retryTimer !== null) return;
+        async function load(retry, force) {
+          if (retry === undefined) retry = true;
+          if (force === undefined) force = false;
+          if (disposed || loading || (!force && retryTimer !== null)) return;
+          if (force && retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+          }
           loading = true;
+          if (force) setRefreshing(true);
           var next;
           try {
-            var response = await fetch('./api/cost-pill.balance', {
+            var url = force ? './api/cost-pill.balance?force=1' : './api/cost-pill.balance';
+            var response = await fetch(url, {
               credentials: 'same-origin',
               headers: { accept: 'application/json' },
               signal: request.signal
@@ -836,12 +890,13 @@ window.__ModuleLoader__.load({
             next = { kind: 'error', reason: 'network' };
           } finally {
             loading = false;
+            if (force && !disposed) setRefreshing(false);
           }
           if (disposed) return;
           if (retry && /^(?:network|bad-json|internal|http-(?:408|429|5\d\d))$/.test(next.reason)) {
             retryTimer = setTimeout(function () {
               retryTimer = null;
-              load(false);
+              load(false, false);
             }, 2000);
             return;
           }
@@ -849,15 +904,17 @@ window.__ModuleLoader__.load({
         }
 
         function onVisible() {
-          if (document.hidden !== true) load();
+          if (document.hidden !== true) load(true, false);
         }
 
-        load();
-        var interval = setInterval(load, 60000);
+        loadRef.current = function () { load(false, true); };
+        load(true, false);
+        var interval = setInterval(function () { load(true, false); }, 60000);
         document.addEventListener('visibilitychange', onVisible);
         window.addEventListener('focus', onVisible);
         return function () {
           disposed = true;
+          loadRef.current = null;
           request.abort();
           clearInterval(interval);
           clearTimeout(retryTimer);
@@ -866,7 +923,16 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
-      return React.createElement(BalanceCell, { state: state, wide: props.wide === true });
+      var onRefresh = React.useCallback(function () {
+        if (typeof loadRef.current === 'function') loadRef.current();
+      }, []);
+
+      return React.createElement(BalanceCell, {
+        state: state,
+        wide: props.wide === true,
+        refreshing: refreshing,
+        onRefresh: onRefresh
+      });
     }
 
     /** Selector: the Turn locations that carry per-Turn usage. */

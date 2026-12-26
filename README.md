@@ -138,19 +138,20 @@ dsh plugin --profile web remove dsh-cost-pill
 
 ## 价表
 
-单位：元 / 百万 tokens。
+单位：元 / 百万 tokens（按 `turn/start` 时刻自动匹配生效价表）。
 
-| 时段 | 模型 | 输入（未命中） | 缓存命中 | 输出 |
+| 时段 / 生效时间 | 模型 | 输入（未命中） | 缓存命中 | 输出 |
 | --- | --- | --- | --- | --- |
-| 高峰 09:00–12:00 / 14:00–18:00（北京时间） | deepseek-v4-flash | 3 | 0.1 | 9 |
-| 高峰 | deepseek-v4-pro | 9 | 0.3 | 27 |
-| 空闲 | deepseek-v4-flash | 1.5 | 0.05 | 4.5 |
-| 空闲 | deepseek-v4-pro | 4.5 | 0.15 | 13.5 |
-| 2026-08-17 之前的旧价 | flash / pro | 1 / 3 | 0.02 / 0.025 | 2 / 6 |
+| 高峰：工作日 09:00–12:00 / 14:00–18:00（2026-09-10 12:00 起） | deepseek-flash (V4.1) | 2 | 0.04 | 8 |
+| 空闲：其余时间及周末全天（2026-09-10 12:00 起） | deepseek-flash (V4.1) | 1 | 0.02 | 4 |
+| 高峰：工作日 09:00–12:00 / 14:00–18:00（2026-08-17 起） | deepseek-v4-pro | 9 | 0.3 | 27 |
+| 空闲：其余时间及周末全天（2026-08-23 起周末全天空闲） | deepseek-v4-pro | 4.5 | 0.15 | 13.5 |
+| 历史：2026-08-17 至 2026-09-10 12:00 | deepseek-v4-flash（高峰 / 空闲） | 3 / 1.5 | 0.1 / 0.05 | 9 / 4.5 |
+| 历史：2026-08-17 之前 | flash / pro | 1 / 3 | 0.02 / 0.025 | 2 / 6 |
 
 - `cacheWrite` 不单独计费，按未命中输入价计。
 - 模型按 id 里的 `pro` / `reason` / `chat` 关键字分档，未知型号落到 flash 档。
-- 改价：`client.js` 里的 `V4_PEAK` / `V4_OFFPEAK` / `V4_BASE` / `POLICY_SWITCH`。
+- 改价：`client.js` 里的 `V41_PEAK` / `V41_OFFPEAK` / `V4_PEAK` / `V4_OFFPEAK` / `V4_BASE` / `POLICY_*`。
 
 ## 时段与历史
 
@@ -179,7 +180,7 @@ dsh plugin --profile web remove dsh-cost-pill
 
 ## 兼容性
 
-在 dsh `0.2.1-rc.5` 上验证（Windows / Chromium）。依赖三个槽位名；dsh 若重命名它们，对应的 `¥` 会静默消失而不是报错——改 `apply()` 里的名字即可。余额格使用 DSH 的连接服务和凭据服务。账号控制器不可用时，余额路由会尝试读取已配置的 DeepSeek API Key。
+在 dsh `0.3.0-rc.5`（兼容 `0.2.1-rc.5+`）上验证（Windows / Chromium）。依赖三个槽位名；dsh 若重命名它们，对应的 `¥` 会静默消失而不是报错——改 `apply()` 里的名字即可。余额格使用 DSH 的连接服务和凭据服务，支持点击余额强制刷新（`?force=1`）。账号控制器不可用时，余额路由会尝试读取已配置的 DeepSeek API Key。
 
 ## 已知限制
 
@@ -213,7 +214,7 @@ Every reply is priced at its own `turn/start` instant with the official DeepSeek
 
 The Host reads the signed-in DeepSeek balance or resolves the configured DeepSeek API key through DSH’s credentials service. The browser reads the balance through an authenticated DSH route. The plugin has no build step or runtime dependencies. Run `install.mjs` to link the plugin into your profile and register its bundle, then restart DSH Web and reload the page.
 
-Verified against dsh `0.2.1-rc.5`.
+Verified against dsh `0.3.0-rc.5` (compatible with `0.2.1-rc.5+`), with DeepSeek-V4.1-Flash pricing (`2026-09-10 12:00` Beijing) and weekend all-day off-peak billing (`2026-08-23` Beijing).
 
 ## License
 

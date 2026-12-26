@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] — 2026-12-26
+
+### Added
+
+- Support DeepSeek-V4.1-Flash pricing effective `2026-09-10 12:00` Beijing
+  (`2 / 0.04 / 8` peak, `1 / 0.02 / 4` off-peak per 1M tokens) while keeping
+  historical `2026-08-17`–`2026-09-10` V4-Flash rates and V4-Pro rates intact.
+- Support weekend all-day off-peak billing effective `2026-08-23 00:00` Beijing
+  (Saturday and Sunday are always off-peak after that date).
+- Click-to-refresh on the sidebar balance row, backed by `?force=1` cache
+  bypass on `/api/cost-pill.balance`.
+- Show cache-hit percentage and active model name in the conversation bill
+  popover, and flip popovers below the anchor when near the top of the window.
+
+### Changed
+
+- Adapt to DeepSeek Harness `0.3.0-rc.5`: declare `engines.dsh`, resolve
+  `@deepseek-ai/dsh-client-ui-primitives/client` first (falling back to the
+  bare specifier), resolve client version dynamically on the Host side, and
+  register the balance route disposer via `ctx.effect` for clean HMR reloads.
+- Accept nested `{ totals: { ... } }` usage projections defensively in `billOf`.
+
 ## [1.2.0] — 2026-11-11
 
 ### Added

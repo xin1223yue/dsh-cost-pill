@@ -7,7 +7,7 @@
  */
 import { apply, inject, __internals } from './index.js';
 
-const { fromDeepSeek, pick, sumBy } = __internals;
+const { fromDeepSeek, pick, sumBy, isForceRefresh, resolveClientVersion } = __internals;
 
 /* ---- account controller wallets --------------------------------------- */
 const account = pick(
@@ -106,9 +106,49 @@ try {
   assert((await (await recovering.fetch()).json()).reason === 'http-503', 'lost upstream HTTP status');
   globalThis.fetch = workingFetch;
   assert((await (await recovering.fetch()).json()).ok, 'a temporary failure was cached');
+
+  /* ?force=1 bypasses the 30s cache and refreshes upstream immediately. */
+  let forceCalls = 0;
+  const forceRoute = register();
+  globalThis.fetch = async () => {
+    forceCalls += 1;
+    return Response.json({
+      balance_infos: [{ currency: 'CNY', total_balance: String(forceCalls * 10), granted_balance: '0', topped_up_balance: String(forceCalls * 10) }]
+    });
+  };
+  const first = await (await forceRoute.fetch({ url: 'http://localhost/api/cost-pill.balance' })).json();
+  const cached = await (await forceRoute.fetch({ url: 'http://localhost/api/cost-pill.balance' })).json();
+  assert(first.total === 10 && cached.total === 10 && forceCalls === 1, 'normal read did not use cache');
+  const forced = await (await forceRoute.fetch({ url: 'http://localhost/api/cost-pill.balance?force=1' })).json();
+  assert(forced.total === 20 && forceCalls === 2, 'force=1 did not bypass cache');
 } finally {
   globalThis.fetch = realFetch;
 }
+
+/* Helpers and ctx.effect disposer registration. */
+assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance?force=1' }) === true, 'force=1 not detected');
+assert(isForceRefresh({ url: 'http://localhost/api/cost-pill.balance' }) === false, 'plain URL flagged as force');
+assert(resolveClientVersion({ app: { version: '0.3.0-rc.5' } }) === '0.3.0-rc.5', 'ctx.app.version ignored');
+let disposedRoute = false;
+let effectRan = false;
+const effectCtx = {
+  connection: {
+    fetch: {
+      register() {
+        return () => { disposedRoute = true; };
+      }
+    }
+  },
+  credentials: { async resolve() { return null; } },
+  inject() {},
+  effect(fn) {
+    effectRan = true;
+    const dispose = fn();
+    dispose();
+  }
+};
+apply(effectCtx);
+assert(effectRan && disposedRoute, 'route disposer was not registered through ctx.effect');
 
 console.log('OK');
 console.log('  account: ' + account.total.toFixed(2) + ' (recharge ' + account.recharge.toFixed(2) +

@@ -186,8 +186,35 @@ assert(offPeakPrice.input === 4.5 && offPeakPrice.output === 13.5,
   `off-peak pro price ${JSON.stringify(offPeakPrice)}`);
 
 const flashPrice = internals.priceFor('deepseek-flash', peakInstant);
-assert(flashPrice.input === 3 && flashPrice.cacheRead === 0.1 && flashPrice.output === 9,
-  `peak flash price ${JSON.stringify(flashPrice)}`);
+assert(flashPrice.input === 2 && flashPrice.cacheRead === 0.04 && flashPrice.output === 8,
+  `v4.1 peak flash price ${JSON.stringify(flashPrice)}`);
+
+const flashOffPeak = internals.priceFor('DeepSeek-V4.1-Flash-1214', offPeakInstant);
+assert(flashOffPeak.input === 1 && flashOffPeak.cacheRead === 0.02 && flashOffPeak.output === 4,
+  `v4.1 off-peak flash price ${JSON.stringify(flashOffPeak)}`);
+
+const pro0813Peak = internals.priceFor('DeepSeek-V4-Pro-0813', peakInstant);
+assert(pro0813Peak.input === 9 && pro0813Peak.cacheRead === 0.3 && pro0813Peak.output === 27,
+  `v4-pro-0813 peak price ${JSON.stringify(pro0813Peak)}`);
+
+const v4WindowPeak = Date.parse('2026-08-20T10:30:00+08:00');
+const v4WindowOffPeak = Date.parse('2026-08-20T20:30:00+08:00');
+const v4FlashPrice = internals.priceFor('deepseek-flash', v4WindowPeak);
+assert(v4FlashPrice.input === 3 && v4FlashPrice.cacheRead === 0.1 && v4FlashPrice.output === 9,
+  `historical v4 peak flash price ${JSON.stringify(v4FlashPrice)}`);
+const v4FlashOff = internals.priceFor('deepseek-flash', v4WindowOffPeak);
+assert(v4FlashOff.input === 1.5 && v4FlashOff.cacheRead === 0.05 && v4FlashOff.output === 4.5,
+  `historical v4 off-peak flash price ${JSON.stringify(v4FlashOff)}`);
+
+/* Weekend all-day off-peak rule effective 2026-08-23 Beijing. */
+assert(internals.isPeak(Date.parse('2026-08-22T10:30:00+08:00')) === true,
+  'pre-rule Saturday peak hour should still be peak');
+assert(internals.isPeak(Date.parse('2026-12-26T10:30:00+08:00')) === false,
+  'post-rule Saturday should be off-peak all day');
+assert(internals.isPeak(Date.parse('2026-12-27T15:00:00+08:00')) === false,
+  'post-rule Sunday should be off-peak all day');
+assert(internals.isPeak(Date.parse('2026-12-28T10:30:00+08:00')) === true,
+  'post-rule Monday 10:30 should be peak');
 
 const legacyPrice = internals.priceFor('deepseek-v4-flash', legacyInstant);
 assert(legacyPrice.input === 1 && legacyPrice.output === 2,
@@ -293,6 +320,11 @@ assert(Math.abs(slid.cost - slidExpected) < 1e-9, `slid cost ${slid.cost} != ${s
 /* Cold session: no Turn rows at all, projection only. */
 const cold = internals.billOf(undefined, usage, 'deepseek-v4-pro', peakInstant);
 assert(cold.estimated === true && Math.abs(cold.cost - expectedExact) < 1e-9, `cold bill ${cold.cost}`);
+
+/* Nested projection `{ totals: { ... } }` tolerance. */
+const nestedBill = internals.billOf(undefined, { totals: usage }, 'deepseek-v4-pro', peakInstant);
+assert(nestedBill.estimated === true && Math.abs(nestedBill.cost - expectedExact) < 1e-9,
+  `nested totals bill ${nestedBill.cost}`);
 
 /* ---- 5. Render the registered component ------------------------------ */
 function renderPill(props) {
@@ -469,6 +501,21 @@ try {
   globalThis.setTimeout = originalTimeout;
   React.useEffect = originalEffect;
 }
+
+/* Primitives `/client` resolution check (DSH 0.3.0-rc.5). */
+const requestedModules = [];
+const exportsWithPrimitives = captured.factory((specifier) => {
+  requestedModules.push(specifier);
+  if (specifier === 'react') return React;
+  if (specifier === 'react-dom') return ReactDOM;
+  if (specifier === '@deepseek-ai/dsh-client-ui-primitives/client') {
+    return { Tooltip: (p) => p.children };
+  }
+  throw new Error(`unexpected module request: ${specifier}`);
+});
+assert(requestedModules.includes('@deepseek-ai/dsh-client-ui-primitives/client'),
+  'client bundle did not try @deepseek-ai/dsh-client-ui-primitives/client');
+assert(typeof exportsWithPrimitives.apply === 'function', 'primitives/client path broke apply');
 
 console.log('OK');
 console.log('  peak    : ' + internals.money(exact.cost) + '  (deepseek-v4-pro, ' + exact.turns + ' turn)');
