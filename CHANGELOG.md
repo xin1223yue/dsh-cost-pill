@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.3] — 2026-12-27
+
+### Changed
+
+- Publish the project on npm as `dsh-cost-pill-plus` and rename the GitHub repository to match. The original `dsh-cost-pill` npm name belongs to a different maintainer.
+- Synchronize the Cordis bundle id/module name, browser ModuleLoader id, CSS tag, installer links, documentation and tests with the new package name.
+- The authenticated balance route remains `/api/cost-pill.balance` for compatibility with existing profiles.
+- Add `publishConfig` and a `prepublishOnly` verification gate.
+
 ## [1.3.2] — 2026-12-26
 
 ### Fixed

@@ -34,13 +34,13 @@ export function apply(ctx) {
     scope.effect(() => {
       deepseekAccount = scope.deepseekAccount;
       return () => { deepseekAccount = undefined; };
-    }, 'dsh-cost-pill: deepseek account');
+    }, 'dsh-cost-pill-plus: deepseek account');
   });
   ctx.inject(['accountController'], (scope) => {
     scope.effect(() => {
       accountController = scope.accountController;
       return () => { accountController = undefined; };
-    }, 'dsh-cost-pill: account controller');
+    }, 'dsh-cost-pill-plus: account controller');
   });
 
   let cache;

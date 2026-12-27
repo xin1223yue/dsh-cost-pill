@@ -92,7 +92,7 @@ new Function('window', source)({
 });
 
 assert(captured !== null, 'bundle did not call window.__ModuleLoader__.load');
-assert(captured.id === 'dsh-cost-pill', `bundle id is ${captured.id}`);
+assert(captured.id === 'dsh-cost-pill-plus', `bundle id is ${captured.id}`);
 
 const moduleExports = captured.factory((specifier) => {
   if (specifier === 'react') return React;

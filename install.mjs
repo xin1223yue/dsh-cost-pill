@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-platform installer for dsh-cost-pill.
+ * Cross-platform installer for dsh-cost-pill-plus.
  *
  * The plugin ships as plain ESM with zero runtime dependencies and a prebuilt
  * browser bundle, so installing it needs no package manager and no build step.
@@ -24,7 +24,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PACKAGE = 'dsh-cost-pill';
+const PACKAGE = 'dsh-cost-pill-plus';
 const source = dirname(fileURLToPath(import.meta.url));
 
 const argv = process.argv.slice(2);
@@ -91,7 +91,7 @@ console.log(`  dsh --profile ${profile}    (any platform; then reload the page)`
 console.log('Then hard-refresh the page (Ctrl+Shift+R).');
 console.log('');
 console.log('If this saves you from a surprise bill, a star helps others find it:');
-console.log('  https://github.com/xin1223yue/dsh-cost-pill');
+console.log('  https://github.com/xin1223yue/dsh-cost-pill-plus');
 
 /** Remove a previous link or installed copy without following it. */
 function removeEntry(path) {
