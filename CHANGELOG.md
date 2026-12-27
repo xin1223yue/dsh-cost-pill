@@ -4,14 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] — 2026-12-27
+
+### Changed
+
+- Rename this independent original plugin and its GitHub repository to `dsh-spend-lens` and publish it to npm under `dsh-spend-lens`.
+- Synchronize the Cordis bundle id/module name, browser ModuleLoader id, CSS tag, installer scripts, documentation, and tests with `dsh-spend-lens`.
+- Keep the authenticated balance endpoint at `/api/cost-pill.balance` for compatibility with existing profiles.
+
 ## [1.3.3] — 2026-12-27
 
 ### Changed
 
-- Publish the project on npm as `dsh-cost-pill-plus` and rename the GitHub repository to match. The original `dsh-cost-pill` npm name belongs to a different maintainer.
-- Synchronize the Cordis bundle id/module name, browser ModuleLoader id, CSS tag, installer links, documentation and tests with the new package name.
+- Prepare package metadata for standalone npm publication (`publishConfig`, `prepublishOnly` verification gate, and package rename prep prior to adopting `dsh-spend-lens`).
 - The authenticated balance route remains `/api/cost-pill.balance` for compatibility with existing profiles.
-- Add `publishConfig` and a `prepublishOnly` verification gate.
 
 ## [1.3.2] — 2026-12-26
 

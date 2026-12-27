@@ -1,21 +1,19 @@
-# dsh-cost-pill-plus
-
-> **npm 包名：`dsh-cost-pill-plus`**。npm 上原有同名项目属于其他维护者；本项目启用新包名后，GitHub 仓库也同步更名为 `dsh-cost-pill-plus`。
+# dsh-spend-lens
 
 **DeepSeek Harness（dsh）Web 界面插件：这次对话到底花了多少钱，随时看得见。**
 
-[![verify](https://github.com/xin1223yue/dsh-cost-pill-plus/actions/workflows/verify.yml/badge.svg)](https://github.com/xin1223yue/dsh-cost-pill-plus/actions/workflows/verify.yml)
-[![release](https://img.shields.io/github/v/release/xin1223yue/dsh-cost-pill-plus?color=2ea043)](https://github.com/xin1223yue/dsh-cost-pill-plus/releases)
-[![npm](https://img.shields.io/npm/v/dsh-cost-pill-plus?color=cb3837)](https://www.npmjs.com/package/dsh-cost-pill-plus)
+[![verify](https://github.com/xin1223yue/dsh-spend-lens/actions/workflows/verify.yml/badge.svg)](https://github.com/xin1223yue/dsh-spend-lens/actions/workflows/verify.yml)
+[![release](https://img.shields.io/github/v/release/xin1223yue/dsh-spend-lens?color=2ea043)](https://github.com/xin1223yue/dsh-spend-lens/releases)
+[![npm](https://img.shields.io/npm/v/dsh-spend-lens?color=cb3837)](https://www.npmjs.com/package/dsh-spend-lens)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![dsh-cost-pill-plus](docs/demo.png)
+![dsh-spend-lens](docs/demo.png)
 
 输入框下方统计行多一格 `¥2.15`，点开就是账单；每条回复的脚注行再多一个 `¥0.07`，点开是这一轮的分项；侧边栏底部再显示 DeepSeek 账户余额。
 
 ```powershell
-git clone https://github.com/xin1223yue/dsh-cost-pill-plus.git
-cd dsh-cost-pill-plus
+git clone https://github.com/xin1223yue/dsh-spend-lens.git
+cd dsh-spend-lens
 powershell -ExecutionPolicy Bypass -File .\install.ps1   # macOS/Linux: sh ./install.sh
 ```
 
@@ -80,30 +78,30 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1   # macOS/Linux: sh ./ins
 ### 方式一：npm 包（推荐，已有 DSH profile）
 
 ```sh
-dsh plugin --profile web add dsh-cost-pill-plus
+dsh plugin --profile web add dsh-spend-lens
 ```
 
-这条命令会把 npm 上已发布的 `dsh-cost-pill-plus` 加进 profile 依赖。随后编辑 `~/.dsh/profiles/web/package.json`，把 `"dsh-cost-pill-plus"` 加进 `dsh.profile.bundles`，重启 DSH 即可。也可以从 npm 页面查看版本、文件清单与发布记录：<https://www.npmjs.com/package/dsh-cost-pill-plus>。
+这条命令会把 npm 上已发布的 `dsh-spend-lens` 加进 profile 依赖。随后编辑 `~/.dsh/profiles/web/package.json`，把 `"dsh-spend-lens"` 加进 `dsh.profile.bundles`，重启 DSH 即可。也可以从 npm 页面查看版本、文件清单与发布记录：<https://www.npmjs.com/package/dsh-spend-lens>。
 
 ### 方式二：克隆 + 一键脚本（不需要联网装包）
 
 ```powershell
-git clone https://github.com/xin1223yue/dsh-cost-pill-plus.git
-cd dsh-cost-pill-plus
+git clone https://github.com/xin1223yue/dsh-spend-lens.git
+cd dsh-spend-lens
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 macOS / Linux：
 
 ```sh
-git clone https://github.com/xin1223yue/dsh-cost-pill-plus.git
-cd dsh-cost-pill-plus && sh ./install.sh
+git clone https://github.com/xin1223yue/dsh-spend-lens.git
+cd dsh-spend-lens && sh ./install.sh
 ```
 
 `install.mjs`（跨平台，三个入口都是薄包装）会：
 
-1. 在 `~/.dsh/profiles/web/node_modules/dsh-cost-pill-plus` 建指向克隆目录的链接（Windows 用 junction，改源码立刻生效）；
-2. 把 `dsh-cost-pill-plus` 写进 `package.json` 的 `dependencies` 与 `dsh.profile.bundles`（幂等）；
+1. 在 `~/.dsh/profiles/web/node_modules/dsh-spend-lens` 建指向克隆目录的链接（Windows 用 junction，改源码立刻生效）；
+2. 把 `dsh-spend-lens` 写进 `package.json` 的 `dependencies` 与 `dsh.profile.bundles`（幂等）；
 3. 打印重启提示。
 
 参数：`--profile <名字>`（默认 `web`，也读 `$DSH_PROFILE`）、`--dry-run`（只看不改）。
@@ -111,10 +109,10 @@ cd dsh-cost-pill-plus && sh ./install.sh
 ### 方式三：直接从 GitHub 仓库安装（需联网）
 
 ```sh
-dsh plugin --profile web add xin1223yue/dsh-cost-pill-plus
+dsh plugin --profile web add xin1223yue/dsh-spend-lens
 ```
 
-它只加依赖（转发给 pnpm），**还要手工登记 bundle**：编辑 `~/.dsh/profiles/web/package.json`，把 `"dsh-cost-pill-plus"` 加进 `dsh.profile.bundles`。少这一步插件不会加载。
+它只加依赖（转发给 pnpm），**还要手工登记 bundle**：编辑 `~/.dsh/profiles/web/package.json`，把 `"dsh-spend-lens"` 加进 `dsh.profile.bundles`。少这一步插件不会加载。
 
 ### 生效
 
@@ -129,7 +127,7 @@ powershell -ExecutionPolicy Bypass -File .\restart-dsh.ps1     # Windows，默�
 ### 卸载
 
 ```sh
-dsh plugin --profile web remove dsh-cost-pill-plus
+dsh plugin --profile web remove dsh-spend-lens
 ```
 
 再把 `dsh.profile.bundles` 里的那一行删掉，重启。

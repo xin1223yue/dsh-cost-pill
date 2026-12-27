@@ -1,5 +1,5 @@
 /*
- * dsh-cost-pill-plus — browser half.
+ * dsh-spend-lens — browser half.
  *
  * Three readouts, one plugin:
  *
@@ -26,7 +26,7 @@
  * table; nothing else is required, so `dsh.client.external` stays empty.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-cost-pill-plus',
+  id: 'dsh-spend-lens',
   factory(require) {
     var React = require('react');
     var ReactDOM = require('react-dom');
@@ -44,7 +44,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    var CSS_TAG = 'dsh-cost-pill-plus/plugin.css';
+    var CSS_TAG = 'dsh-spend-lens/plugin.css';
 
     /* ------------------------------------------------------------------ *
      * DeepSeek official pricing, CNY per 1M tokens.
@@ -462,7 +462,7 @@ window.__ModuleLoader__.load({
         return function () {};
       }
       var tag = document.createElement('style');
-      tag.dataset.plugin = 'dsh-cost-pill-plus';
+      tag.dataset.plugin = 'dsh-spend-lens';
       tag.dataset.pluginCss = CSS_TAG;
       tag.textContent = CSS;
       document.head.appendChild(tag);
@@ -962,7 +962,7 @@ window.__ModuleLoader__.load({
      * @param ctx - Client root context.
      */
     function apply(ctx) {
-      ctx.effect(installStyle, 'dsh-cost-pill-plus: stylesheet');
+      ctx.effect(installStyle, 'dsh-spend-lens: stylesheet');
       ctx.slots.inject('conversation.composer.dock', function () {
         return ctx.slots.register(
           {

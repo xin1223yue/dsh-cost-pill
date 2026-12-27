@@ -1,6 +1,6 @@
 {
-  "name": "dsh-cost-pill-plus",
-  "version": "1.3.3",
+  "name": "dsh-spend-lens",
+  "version": "1.4.0",
   "description": "DeepSeek Harness (dsh) web plugin: live conversation spend in CNY plus the account balance — composer stats cell, per-turn footer chip, and a sidebar-foot balance, priced per reply with the official DeepSeek V4.1/V4 peak/off-peak table (including weekend off-peak).",
   "type": "module",
   "main": "index.js",
@@ -55,11 +55,11 @@
   "author": "xin1223yue",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xin1223yue/dsh-cost-pill-plus.git"
+    "url": "git+https://github.com/xin1223yue/dsh-spend-lens.git"
   },
-  "homepage": "https://github.com/xin1223yue/dsh-cost-pill-plus#readme",
+  "homepage": "https://github.com/xin1223yue/dsh-spend-lens#readme",
   "bugs": {
-    "url": "https://github.com/xin1223yue/dsh-cost-pill-plus/issues"
+    "url": "https://github.com/xin1223yue/dsh-spend-lens/issues"
   },
   "publishConfig": {
     "access": "public"
